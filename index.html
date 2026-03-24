@@ -1,0 +1,1823 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>StockPro · Simulador de Supply Chain</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ===== DESIGN SYSTEM ===== */
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap');
+
+:root {
+  --bg: #0a0c0f;
+  --surface: #111318;
+  --surface2: #181c23;
+  --surface3: #1f2430;
+  --border: #2a2f3d;
+  --border2: #363d50;
+  --accent: #00e5a0;
+  --accent2: #0070f3;
+  --accent3: #ff6b35;
+  --accent4: #f7c948;
+  --danger: #ff4757;
+  --warn: #ffa502;
+  --text: #e8ecf4;
+  --text2: #8b92a8;
+  --text3: #555c70;
+  --font-display: 'Syne', sans-serif;
+  --font-body: 'DM Sans', sans-serif;
+  --font-mono: 'DM Mono', monospace;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --glow: 0 0 24px rgba(0,229,160,0.15);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ===== BACKGROUND TEXTURE ===== */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% 0%, rgba(0,229,160,0.04) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 100%, rgba(0,112,243,0.04) 0%, transparent 60%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ===== HEADER ===== */
+header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(10,12,15,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.logo {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.logo-dot {
+  width: 8px; height: 8px;
+  background: var(--accent);
+  border-radius: 50%;
+  box-shadow: 0 0 10px var(--accent);
+  animation: pulse 2s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.6; transform: scale(0.8); }
+}
+
+.logo span { color: var(--accent); }
+
+.header-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text3);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 10px;
+}
+
+/* ===== LAYOUT ===== */
+.app-wrapper {
+  position: relative;
+  z-index: 1;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 24px 32px 60px;
+}
+
+/* ===== TABS ===== */
+.tabs-nav {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px;
+  width: fit-content;
+}
+
+.tab-btn {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 20px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text2);
+  transition: all 0.2s;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.tab-btn.active {
+  background: var(--surface3);
+  color: var(--accent);
+  box-shadow: 0 1px 8px rgba(0,0,0,0.3);
+}
+
+.tab-btn:hover:not(.active) { color: var(--text); background: var(--surface2); }
+
+.tab-content { display: none; }
+.tab-content.active { display: block; animation: fadeIn 0.3s ease; }
+
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin-bottom: 20px;
+}
+
+.card-title {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-title .icon { color: var(--accent); font-size: 16px; }
+
+/* ===== GRID LAYOUTS ===== */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+.grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.grid-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 16px; }
+
+/* ===== KPI CARDS ===== */
+.kpi-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.kpi-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: var(--accent);
+}
+
+.kpi-card.blue::before { background: var(--accent2); }
+.kpi-card.orange::before { background: var(--accent3); }
+.kpi-card.yellow::before { background: var(--accent4); }
+.kpi-card.danger::before { background: var(--danger); }
+
+.kpi-card:hover { border-color: var(--border2); transform: translateY(-2px); }
+
+.kpi-label {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  margin-bottom: 8px;
+}
+
+.kpi-value {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--text);
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.kpi-sub {
+  font-size: 12px;
+  color: var(--text3);
+}
+
+/* ===== PARAMS PANEL ===== */
+.params-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.param-group label {
+  display: block;
+  font-size: 12px;
+  font-family: var(--font-mono);
+  color: var(--text2);
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.param-group input[type="range"] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.param-group input[type="number"],
+.param-group select {
+  width: 100%;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 8px 12px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+
+.param-group input[type="number"]:focus,
+.param-group select:focus { border-color: var(--accent); }
+
+.range-display {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--accent);
+  margin-top: 4px;
+}
+
+/* ===== BUTTONS ===== */
+.btn {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  padding: 12px 28px;
+  border-radius: var(--radius-sm);
+  border: none;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.2px;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: #0a0c0f;
+  box-shadow: 0 4px 20px rgba(0,229,160,0.25);
+}
+
+.btn-primary:hover { background: #00f5ad; box-shadow: 0 4px 28px rgba(0,229,160,0.4); transform: translateY(-1px); }
+.btn-primary:active { transform: translateY(0); }
+
+.btn-secondary {
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+
+.btn-secondary:hover { border-color: var(--border2); background: var(--surface3); }
+
+.btn-danger { background: rgba(255,71,87,0.15); color: var(--danger); border: 1px solid rgba(255,71,87,0.3); }
+.btn-danger:hover { background: rgba(255,71,87,0.25); }
+
+.btn-sm { padding: 6px 14px; font-size: 12px; }
+
+/* ===== TABLE ===== */
+.table-wrapper { overflow-x: auto; border-radius: var(--radius-sm); }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+thead tr {
+  background: var(--surface2);
+  border-bottom: 1px solid var(--border);
+}
+
+thead th {
+  padding: 10px 14px;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--text3);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+}
+
+tbody tr {
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
+}
+
+tbody tr:hover { background: var(--surface2); }
+tbody tr:last-child { border-bottom: none; }
+
+tbody td {
+  padding: 10px 14px;
+  color: var(--text);
+  vertical-align: middle;
+}
+
+.td-edit {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  width: 90px;
+  outline: none;
+}
+
+.td-edit:focus { border-color: var(--accent); }
+
+.td-select {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  padding: 5px 8px;
+  font-size: 12px;
+  outline: none;
+}
+
+.td-select:focus { border-color: var(--accent); }
+
+/* ===== BADGES ===== */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 11px;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.badge-a { background: rgba(0,229,160,0.15); color: var(--accent); border: 1px solid rgba(0,229,160,0.25); }
+.badge-b { background: rgba(0,112,243,0.15); color: var(--accent2); border: 1px solid rgba(0,112,243,0.25); }
+.badge-c { background: rgba(139,146,168,0.15); color: var(--text2); border: 1px solid rgba(139,146,168,0.25); }
+.badge-danger { background: rgba(255,71,87,0.15); color: var(--danger); border: 1px solid rgba(255,71,87,0.25); }
+.badge-warn { background: rgba(255,165,2,0.15); color: var(--warn); border: 1px solid rgba(255,165,2,0.25); }
+.badge-ok { background: rgba(0,229,160,0.12); color: var(--accent); border: 1px solid rgba(0,229,160,0.2); }
+
+/* ===== CHART ===== */
+.chart-container {
+  position: relative;
+  height: 280px;
+}
+
+/* ===== LOG ===== */
+.log-box {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+  height: 320px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.8;
+}
+
+.log-box::-webkit-scrollbar { width: 4px; }
+.log-box::-webkit-scrollbar-track { background: transparent; }
+.log-box::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.log-entry { display: flex; gap: 10px; }
+.log-day { color: var(--text3); min-width: 60px; }
+.log-ok { color: var(--accent); }
+.log-warn { color: var(--warn); }
+.log-danger { color: var(--danger); }
+.log-info { color: var(--accent2); }
+
+/* ===== PROGRESS BARS ===== */
+.progress-bar {
+  background: var(--surface3);
+  border-radius: 4px;
+  height: 6px;
+  overflow: hidden;
+  margin-top: 6px;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s ease;
+}
+
+/* ===== STATUS INDICATOR ===== */
+.sim-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text2);
+  padding: 6px 14px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+}
+
+.status-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--text3);
+}
+
+.status-dot.running { background: var(--accent); animation: pulse 1s infinite; }
+.status-dot.done { background: var(--accent); }
+.status-dot.idle { background: var(--text3); }
+
+/* ===== ALERT BANNER ===== */
+.alert-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  margin-bottom: 12px;
+}
+
+.alert-banner.warn { background: rgba(255,165,2,0.1); border: 1px solid rgba(255,165,2,0.25); color: var(--warn); }
+.alert-banner.danger { background: rgba(255,71,87,0.1); border: 1px solid rgba(255,71,87,0.25); color: var(--danger); }
+
+/* ===== OVERVIEW SECTION ===== */
+.overview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.overview-title {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.overview-title span { color: var(--accent); }
+
+/* ===== PRODUCT KPI ROW ===== */
+.product-kpi-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr 1fr;
+  gap: 0;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  transition: background 0.15s;
+}
+
+.product-kpi-row:hover { background: var(--surface2); }
+.product-kpi-row:last-child { border-bottom: none; }
+
+.product-kpi-row .name {
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.product-kpi-row .metric {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text2);
+  text-align: center;
+}
+
+.product-kpi-row .metric.good { color: var(--accent); }
+.product-kpi-row .metric.bad { color: var(--danger); }
+.product-kpi-row .metric.neutral { color: var(--warn); }
+
+.pct-bar-cell { display: flex; align-items: center; gap: 8px; }
+.pct-bar { flex: 1; background: var(--surface3); border-radius: 3px; height: 5px; overflow: hidden; }
+.pct-fill { height: 100%; border-radius: 3px; }
+
+/* ===== SUPPLIER TABLE INPUTS ===== */
+.supplier-color-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 6px;
+}
+
+/* ===== EXPORT BTN AREA ===== */
+.actions-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+/* ===== SECTION HEADER ===== */
+.section-header {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--text3);
+  margin-bottom: 12px;
+  margin-top: 24px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.section-header:first-child { margin-top: 0; }
+
+/* ===== CHART SELECTOR ===== */
+.chart-product-select {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  padding: 7px 12px;
+  font-size: 13px;
+  outline: none;
+  cursor: pointer;
+}
+
+.chart-product-select:focus { border-color: var(--accent); }
+
+/* ===== TOOLTIP ===== */
+[title] { cursor: help; }
+
+/* ===== SCROLLBAR ===== */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: var(--surface); }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--text3); }
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 1100px) {
+  .grid-4 { grid-template-columns: repeat(2, 1fr); }
+  .grid-5 { grid-template-columns: repeat(3, 1fr); }
+  .product-kpi-row { grid-template-columns: 2fr 1fr 1fr 1fr; }
+  .product-kpi-row .hide-md { display: none; }
+}
+
+@media (max-width: 768px) {
+  .app-wrapper { padding: 16px; }
+  header { padding: 0 16px; }
+  .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  .grid-4, .grid-5 { grid-template-columns: 1fr 1fr; }
+  .tabs-nav { overflow-x: auto; width: 100%; }
+}
+
+/* ===== LOADING OVERLAY ===== */
+#loading-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(10,12,15,0.8);
+  backdrop-filter: blur(6px);
+  z-index: 999;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 16px;
+}
+
+#loading-overlay.show { display: flex; }
+
+.loading-spinner {
+  width: 48px; height: 48px;
+  border: 3px solid var(--border2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.loading-text {
+  font-family: var(--font-mono);
+  color: var(--accent);
+  font-size: 14px;
+}
+
+/* ===== HIGHLIGHT NUMBER ===== */
+.num { font-family: var(--font-mono); }
+
+/* ===== PEDIDOS TABLE ===== */
+#pedidos-container .alert-count {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 800;
+}
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div id="loading-overlay">
+  <div class="loading-spinner"></div>
+  <div class="loading-text">Simulando 90 dias de operação...</div>
+</div>
+
+<header>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Stock<span>Pro</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:12px">
+    <div class="sim-status" id="sim-status-header">
+      <div class="status-dot idle" id="status-dot"></div>
+      <span id="status-text">Aguardando simulação</span>
+    </div>
+    <div class="header-badge">Mercado Livre Full · Supply Chain Simulator v2.0</div>
+  </div>
+</header>
+
+<div class="app-wrapper">
+
+  <!-- TABS -->
+  <div class="tabs-nav">
+    <button class="tab-btn active" onclick="switchTab('config')">⚙️ Configurações</button>
+    <button class="tab-btn" onclick="switchTab('produtos')">📦 Produtos</button>
+    <button class="tab-btn" onclick="switchTab('fornecedores')">🏭 Fornecedores</button>
+    <button class="tab-btn" onclick="switchTab('resultados')">📊 Resultados</button>
+    <button class="tab-btn" onclick="switchTab('pedidos')">🛒 Pedidos</button>
+    <button class="tab-btn" onclick="switchTab('graficos')">📈 Gráficos</button>
+    <button class="tab-btn" onclick="switchTab('overview')">🏠 Visão Geral</button>
+  </div>
+
+  <!-- ======== TAB: CONFIGURAÇÕES ======== -->
+  <div class="tab-content active" id="tab-config">
+    <div class="card">
+      <div class="card-title"><span class="icon">⚙️</span> Parâmetros da Simulação</div>
+      <div class="params-grid">
+        <div class="param-group">
+          <label>Dias de Simulação</label>
+          <select id="param-dias">
+            <option value="30">30 dias</option>
+            <option value="60">60 dias</option>
+            <option value="90" selected>90 dias</option>
+            <option value="180">180 dias</option>
+          </select>
+        </div>
+        <div class="param-group">
+          <label>Estoque de Segurança (dias)</label>
+          <input type="number" id="param-safety" value="7" min="0" max="60">
+        </div>
+        <div class="param-group">
+          <label>Variação de Vendas (±%)</label>
+          <input type="range" id="param-variation" min="0" max="50" value="20" oninput="document.getElementById('var-display').textContent='±'+this.value+'%'">
+          <div class="range-display" id="var-display">±20%</div>
+        </div>
+        <div class="param-group">
+          <label>Taxa ML Full (R$/unid/dia)</label>
+          <input type="number" id="param-storage-rate" value="0.12" min="0" step="0.01">
+        </div>
+        <div class="param-group">
+          <label>Parado há mais de (dias)</label>
+          <input type="number" id="param-static-days" value="60" min="1" max="180">
+        </div>
+        <div class="param-group">
+          <label>Atraso de Fornecedor</label>
+          <select id="param-delay-mode">
+            <option value="off">Desativado</option>
+            <option value="on" selected>Ativado (baseado na confiabilidade)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">📅</span> Regras de Dias Úteis (Mercado Livre Full)</div>
+      <div style="font-size:13px;color:var(--text2);line-height:2">
+        <p>✅ <strong style="color:var(--text)">Vendas:</strong> Ocorrem apenas em dias úteis (segunda a sexta).</p>
+        <p>⏸️ <strong style="color:var(--text)">Fins de semana:</strong> Estoque não movimenta, mas demanda <em>não</em> acumula — pedidos feitos no final de semana são processados na segunda-feira seguinte.</p>
+        <p>📦 <strong style="color:var(--text)">Lead time:</strong> Contado em <strong>dias corridos</strong> a partir da emissão do pedido.</p>
+        <p>🔔 <strong style="color:var(--text)">Ponto de pedido:</strong> (VMD × Lead Time) + Estoque de Segurança.</p>
+        <p>🏭 <strong style="color:var(--text)">Lote de compra padrão:</strong> VMD × 30 dias (cobertura de 1 mês).</p>
+      </div>
+    </div>
+
+    <div class="actions-bar">
+      <button class="btn btn-primary" onclick="runSimulation()">▶ Executar Simulação</button>
+      <button class="btn btn-secondary" onclick="exportCSV()">↓ Exportar CSV</button>
+      <button class="btn btn-secondary" onclick="resetAll()">↺ Resetar Dados</button>
+    </div>
+  </div>
+
+  <!-- ======== TAB: PRODUTOS ======== -->
+  <div class="tab-content" id="tab-produtos">
+    <div class="card">
+      <div class="card-title"><span class="icon">📦</span> Cadastro de Produtos
+        <span style="font-size:12px;color:var(--text3);font-family:var(--font-mono);font-weight:400;margin-left:auto">Clique nas células para editar</span>
+      </div>
+      <div class="table-wrapper">
+        <table id="produtos-table">
+          <thead>
+            <tr>
+              <th>Produto</th>
+              <th>Estoque Atual</th>
+              <th>VMD (un/dia)</th>
+              <th>Preço Venda</th>
+              <th>Custo Aquisição</th>
+              <th>Lead Time (dias)</th>
+              <th>Lote Compra</th>
+              <th>Classe ABC</th>
+              <th>Fornecedor</th>
+              <th>P. Pedido</th>
+              <th>Est. Min</th>
+              <th>Est. Max</th>
+            </tr>
+          </thead>
+          <tbody id="produtos-tbody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:12px;font-size:12px;color:var(--text3)">
+        💡 Classificação ABC automática: A = top 20% margem, B = próximos 30%, C = restantes 50%. Pode ser alterada manualmente.
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== TAB: FORNECEDORES ======== -->
+  <div class="tab-content" id="tab-fornecedores">
+    <div class="card">
+      <div class="card-title"><span class="icon">🏭</span> Fornecedores Cadastrados</div>
+      <div class="table-wrapper">
+        <table id="fornecedores-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Nome do Fornecedor</th>
+              <th>Lead Time (dias)</th>
+              <th>Confiabilidade (%)</th>
+              <th>Atraso Médio (dias)</th>
+              <th>Produtos Associados</th>
+            </tr>
+          </thead>
+          <tbody id="fornecedores-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== TAB: RESULTADOS ======== -->
+  <div class="tab-content" id="tab-resultados">
+    <div id="resultados-placeholder" style="text-align:center;padding:60px;color:var(--text3);font-family:var(--font-mono)">
+      ⚡ Execute a simulação para ver os resultados
+    </div>
+    <div id="resultados-content" style="display:none">
+      <div class="section-header">KPIs por Produto</div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="display:grid;grid-template-columns:2fr 1fr 1fr 1fr 1fr 1fr 1fr;padding:10px 16px;background:var(--surface2);border-bottom:1px solid var(--border)">
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.6px">Produto</div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.6px;text-align:center">Giro</div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.6px;text-align:center">Ruptura</div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.6px;text-align:center">Cobertura</div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.6px;text-align:center">Nível Serv.</div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.6px;text-align:center">GMROI</div>
+          <div style="font-size:11px;font-family:var(--font-mono);color:var(--text3);text-transform:uppercase;letter-spacing:.6px;text-align:center">Status</div>
+        </div>
+        <div id="kpi-rows-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== TAB: PEDIDOS ======== -->
+  <div class="tab-content" id="tab-pedidos">
+    <div id="pedidos-placeholder" style="text-align:center;padding:60px;color:var(--text3);font-family:var(--font-mono)">
+      ⚡ Execute a simulação para ver os pedidos gerados
+    </div>
+    <div id="pedidos-content" style="display:none">
+      <div class="grid-3" style="margin-bottom:20px">
+        <div class="kpi-card">
+          <div class="kpi-label">Total de Pedidos</div>
+          <div class="kpi-value" id="ped-total">0</div>
+          <div class="kpi-sub">ordens de compra emitidas</div>
+        </div>
+        <div class="kpi-card orange">
+          <div class="kpi-label">Alertas de Parado</div>
+          <div class="kpi-value" id="ped-parado">0</div>
+          <div class="kpi-sub">produtos com estoque estático >60d</div>
+        </div>
+        <div class="kpi-card yellow">
+          <div class="kpi-label">Custo Armazenamento Est.</div>
+          <div class="kpi-value" id="ped-storage-cost">R$ 0</div>
+          <div class="kpi-sub">custo total estimado do período</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="icon">📋</span> Log de Pedidos de Compra</div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Dia</th>
+                <th>Data Sim.</th>
+                <th>Produto</th>
+                <th>Fornecedor</th>
+                <th>Quantidade</th>
+                <th>Custo Total</th>
+                <th>Previsão Chegada</th>
+                <th>Lead Time Real</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="pedidos-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <div class="card-title"><span class="icon">⚠️</span> Alertas de Estoque Parado</div>
+        <div id="alertas-parado-container">
+          <div style="color:var(--text3);font-size:13px">Nenhum alerta encontrado.</div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px">
+        <div class="card-title"><span class="icon">📜</span> Log Diário da Simulação</div>
+        <div class="log-box" id="log-box"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== TAB: GRÁFICOS ======== -->
+  <div class="tab-content" id="tab-graficos">
+    <div id="graficos-placeholder" style="text-align:center;padding:60px;color:var(--text3);font-family:var(--font-mono)">
+      ⚡ Execute a simulação para ver os gráficos
+    </div>
+    <div id="graficos-content" style="display:none">
+      <div class="card">
+        <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;flex-wrap:wrap">
+          <div class="card-title" style="margin:0">📈 Evolução do Estoque</div>
+          <select class="chart-product-select" id="chart-product-select" onchange="updateChart()">
+          </select>
+          <div style="font-size:12px;color:var(--text3)">Linha vermelha = ponto de pedido | Linha amarela = estoque mínimo</div>
+        </div>
+        <div class="chart-container" style="height:320px">
+          <canvas id="stockChart"></canvas>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-title">📊 Distribuição de Classe ABC</div>
+          <div class="chart-container" style="height:250px">
+            <canvas id="abcChart"></canvas>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">🎯 Nível de Serviço por Produto</div>
+          <div class="chart-container" style="height:250px">
+            <canvas id="serviceChart"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">🛒 Volume de Pedidos por Produto</div>
+        <div class="chart-container" style="height:250px">
+          <canvas id="ordersChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======== TAB: OVERVIEW ======== -->
+  <div class="tab-content" id="tab-overview">
+    <div id="overview-placeholder" style="text-align:center;padding:60px;color:var(--text3);font-family:var(--font-mono)">
+      ⚡ Execute a simulação para ver a visão geral
+    </div>
+    <div id="overview-content" style="display:none">
+      <div class="overview-header">
+        <div>
+          <div class="overview-title">Visão Geral da <span>Operação</span></div>
+          <div style="font-size:13px;color:var(--text3)" id="overview-period">Período simulado: —</div>
+        </div>
+        <div class="sim-status">
+          <div class="status-dot done"></div>
+          <span>Simulação concluída</span>
+        </div>
+      </div>
+
+      <div class="grid-5" style="margin-bottom:20px">
+        <div class="kpi-card">
+          <div class="kpi-label">Faturamento Total</div>
+          <div class="kpi-value num" id="ov-revenue">R$ 0</div>
+          <div class="kpi-sub">vendas no período</div>
+        </div>
+        <div class="kpi-card blue">
+          <div class="kpi-label">Margem Bruta Total</div>
+          <div class="kpi-value num" id="ov-margin">R$ 0</div>
+          <div class="kpi-sub">receita − custo mercadoria</div>
+        </div>
+        <div class="kpi-card orange">
+          <div class="kpi-label">Investimento em Estoque</div>
+          <div class="kpi-value num" id="ov-investment">R$ 0</div>
+          <div class="kpi-sub">custo médio em estoque</div>
+        </div>
+        <div class="kpi-card yellow">
+          <div class="kpi-label">GMROI Geral</div>
+          <div class="kpi-value num" id="ov-gmroi">0x</div>
+          <div class="kpi-sub">retorno sobre estoque</div>
+        </div>
+        <div class="kpi-card danger">
+          <div class="kpi-label">Rupturas Totais</div>
+          <div class="kpi-value num" id="ov-stockout">0%</div>
+          <div class="kpi-sub">% dias com falta</div>
+        </div>
+      </div>
+
+      <div class="grid-4" style="margin-bottom:20px">
+        <div class="kpi-card">
+          <div class="kpi-label">Total de Pedidos</div>
+          <div class="kpi-value num" id="ov-orders">0</div>
+          <div class="kpi-sub">ordens emitidas</div>
+        </div>
+        <div class="kpi-card blue">
+          <div class="kpi-label">Unidades Vendidas</div>
+          <div class="kpi-value num" id="ov-units">0</div>
+          <div class="kpi-sub">total no período</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Nível de Serviço Médio</div>
+          <div class="kpi-value num" id="ov-service">0%</div>
+          <div class="kpi-sub">disponibilidade</div>
+        </div>
+        <div class="kpi-card orange">
+          <div class="kpi-label">Giro Médio do Estoque</div>
+          <div class="kpi-value num" id="ov-turnover">0x</div>
+          <div class="kpi-sub">renovações no período</div>
+        </div>
+      </div>
+
+      <div class="section-header">Ranking de Produtos</div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div id="overview-ranking"></div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app-wrapper -->
+
+<script>
+// ============================================================
+// DADOS INICIAIS
+// ============================================================
+
+/** 10 fornecedores fictícios */
+const FORNECEDORES_INIT = [
+  { id: 0, nome: "TechSupply Brasil",     leadTime: 5,  confiabilidade: 95, atrasoDias: 2 },
+  { id: 1, nome: "Eletro Atacado SP",     leadTime: 7,  confiabilidade: 88, atrasoDias: 3 },
+  { id: 2, nome: "Global Imports LTDA",   leadTime: 14, confiabilidade: 78, atrasoDias: 5 },
+  { id: 3, nome: "Casa & Cia Distribuid.",leadTime: 4,  confiabilidade: 97, atrasoDias: 1 },
+  { id: 4, nome: "Mega Eletrônicos RJ",   leadTime: 6,  confiabilidade: 90, atrasoDias: 2 },
+  { id: 5, nome: "Prime Atacadista MG",   leadTime: 8,  confiabilidade: 85, atrasoDias: 4 },
+  { id: 6, nome: "DomTech Indústria",     leadTime: 10, confiabilidade: 92, atrasoDias: 3 },
+  { id: 7, nome: "FastLogis Distribuid.", leadTime: 3,  confiabilidade: 98, atrasoDias: 1 },
+  { id: 8, nome: "AmazônicaBox LTDA",     leadTime: 12, confiabilidade: 75, atrasoDias: 6 },
+  { id: 9, nome: "Sul Eletro Import.",    leadTime: 9,  confiabilidade: 83, atrasoDias: 4 },
+];
+
+/** 10+ produtos variados */
+const PRODUTOS_INIT = [
+  { id:0,  nome:"Ventilador Turbo 40cm",       estoque:80,  vmd:3.5, preco:229,  custo:98,  leadTime:7,  fornecedorId:1, classABC:"A" },
+  { id:1,  nome:"Micro-ondas 20L Inox",        estoque:40,  vmd:2.0, preco:689,  custo:310, leadTime:10, fornecedorId:2, classABC:"A" },
+  { id:2,  nome:"Aspirador Vertical 1200W",    estoque:55,  vmd:1.8, preco:399,  custo:175, leadTime:8,  fornecedorId:4, classABC:"B" },
+  { id:3,  nome:"TV 43\" Smart 4K",            estoque:25,  vmd:1.2, preco:1849, custo:950, leadTime:14, fornecedorId:2, classABC:"A" },
+  { id:4,  nome:"Liquidificador 700W",         estoque:120, vmd:4.2, preco:189,  custo:72,  leadTime:5,  fornecedorId:0, classABC:"B" },
+  { id:5,  nome:"Lixeira Automática 10L",      estoque:90,  vmd:2.8, preco:149,  custo:58,  leadTime:6,  fornecedorId:3, classABC:"C" },
+  { id:6,  nome:"Forno Elétrico 44L",          estoque:30,  vmd:1.5, preco:599,  custo:270, leadTime:9,  fornecedorId:5, classABC:"A" },
+  { id:7,  nome:"Fritadeira Air Fryer 4L",     estoque:65,  vmd:3.0, preco:449,  custo:195, leadTime:7,  fornecedorId:1, classABC:"A" },
+  { id:8,  nome:"Cafeteira Expresso 15 Bar",   estoque:45,  vmd:2.2, preco:329,  custo:135, leadTime:6,  fornecedorId:0, classABC:"B" },
+  { id:9,  nome:"Ferro a Vapor 2600W",         estoque:100, vmd:3.8, preco:129,  custo:48,  leadTime:4,  fornecedorId:7, classABC:"C" },
+  { id:10, nome:"Umidificador 4L Ultrasson.",  estoque:70,  vmd:2.5, preco:259,  custo:108, leadTime:7,  fornecedorId:6, classABC:"B" },
+  { id:11, nome:"Depurador de Ar 60cm",        estoque:20,  vmd:0.8, preco:799,  custo:370, leadTime:12, fornecedorId:8, classABC:"B" },
+];
+
+// ============================================================
+// STATE
+// ============================================================
+let produtos = JSON.parse(JSON.stringify(PRODUTOS_INIT));
+let fornecedores = JSON.parse(JSON.stringify(FORNECEDORES_INIT));
+let simResults = null;  // resultado da última simulação
+
+let charts = {};  // referências Chart.js
+
+// ============================================================
+// UTILITÁRIOS
+// ============================================================
+
+/** Formata moeda */
+function fmt(v) {
+  return 'R$ ' + Number(v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2});
+}
+
+/** Formata número */
+function fmtN(v, d=1) {
+  return Number(v).toLocaleString('pt-BR', {minimumFractionDigits:d, maximumFractionDigits:d});
+}
+
+/** Data simulada (começa em 1/Jan/2024 como referência) */
+function simDate(dia) {
+  const d = new Date(2024, 0, 1);
+  d.setDate(d.getDate() + dia);
+  return d.toLocaleDateString('pt-BR');
+}
+
+/** Verifica se é dia útil (seg–sex) */
+function isDiaUtil(dia) {
+  const d = new Date(2024, 0, 1);
+  d.setDate(d.getDate() + dia);
+  const dow = d.getDay(); // 0=dom, 6=sab
+  return dow !== 0 && dow !== 6;
+}
+
+/** Calcula Ponto de Pedido */
+function pontoPedido(p) {
+  const safety = parseInt(document.getElementById('param-safety').value) || 7;
+  return Math.ceil(p.vmd * p.leadTime + p.vmd * safety);
+}
+
+/** Calcula Lote de Compra (se não definido usa VMD*30) */
+function loteCompra(p) {
+  return Math.ceil(p.vmd * 30);
+}
+
+/** Estoque Máximo */
+function estoqueMaximo(p) {
+  return pontoPedido(p) + loteCompra(p);
+}
+
+/** Classifica ABC automaticamente com base na margem */
+function calcABC(prods) {
+  const margens = prods.map((p, i) => ({ i, mg: (p.preco - p.custo) * p.vmd }));
+  margens.sort((a, b) => b.mg - a.mg);
+  const total = margens.length;
+  margens.forEach((m, rank) => {
+    const pct = (rank + 1) / total;
+    if (pct <= 0.2) prods[m.i].classABC = 'A';
+    else if (pct <= 0.5) prods[m.i].classABC = 'B';
+    else prods[m.i].classABC = 'C';
+  });
+}
+
+/** Random entre -1 e 1 */
+function randVariation(factor) {
+  return 1 + ((Math.random() * 2 - 1) * factor / 100);
+}
+
+// ============================================================
+// RENDERIZAR TABELA DE PRODUTOS
+// ============================================================
+function renderProdutos() {
+  calcABC(produtos);
+  const tbody = document.getElementById('produtos-tbody');
+  tbody.innerHTML = '';
+
+  const fOptions = fornecedores.map(f => `<option value="${f.id}">${f.nome}</option>`).join('');
+  const abcOptions = `<option value="A">A</option><option value="B">B</option><option value="C">C</option>`;
+
+  produtos.forEach((p, i) => {
+    const pp = pontoPedido(p);
+    const emax = estoqueMaximo(p);
+    const lote = loteCompra(p);
+    const badgeClass = p.classABC === 'A' ? 'badge-a' : p.classABC === 'B' ? 'badge-b' : 'badge-c';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><strong>${p.nome}</strong></td>
+      <td><input class="td-edit" type="number" value="${p.estoque}" min="0" onchange="produtos[${i}].estoque=+this.value; refreshProdutoCalcs(${i})"></td>
+      <td><input class="td-edit" type="number" value="${p.vmd}" min="0.1" step="0.1" onchange="produtos[${i}].vmd=+this.value; renderProdutos()"></td>
+      <td><input class="td-edit" type="number" value="${p.preco}" min="1" onchange="produtos[${i}].preco=+this.value; renderProdutos()"></td>
+      <td><input class="td-edit" type="number" value="${p.custo}" min="1" onchange="produtos[${i}].custo=+this.value; renderProdutos()"></td>
+      <td><input class="td-edit" type="number" value="${p.leadTime}" min="1" max="90" onchange="produtos[${i}].leadTime=+this.value; renderProdutos()"></td>
+      <td style="font-family:var(--font-mono);color:var(--accent)">${lote}</td>
+      <td>
+        <select class="td-select ${badgeClass}" onchange="produtos[${i}].classABC=this.value; renderProdutos()">
+          ${abcOptions.replace(`value="${p.classABC}"`, `value="${p.classABC}" selected`)}
+        </select>
+      </td>
+      <td>
+        <select class="td-select" onchange="produtos[${i}].fornecedorId=+this.value">
+          ${fornecedores.map(f => `<option value="${f.id}"${f.id===p.fornecedorId?' selected':''}>${f.nome.split(' ')[0]+'…'}</option>`).join('')}
+        </select>
+      </td>
+      <td style="font-family:var(--font-mono);color:var(--warn)">${pp}</td>
+      <td style="font-family:var(--font-mono)">${pp}</td>
+      <td style="font-family:var(--font-mono)">${emax}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+function refreshProdutoCalcs(i) {
+  renderProdutos();
+}
+
+// ============================================================
+// RENDERIZAR TABELA DE FORNECEDORES
+// ============================================================
+function renderFornecedores() {
+  const tbody = document.getElementById('fornecedores-tbody');
+  tbody.innerHTML = '';
+
+  const colors = ['#00e5a0','#0070f3','#ff6b35','#f7c948','#a855f7','#ec4899','#14b8a6','#f97316','#64748b','#84cc16'];
+
+  fornecedores.forEach((f, i) => {
+    const prodAssoc = produtos.filter(p => p.fornecedorId === f.id).map(p => p.nome).join(', ') || '—';
+    const reliabilityColor = f.confiabilidade >= 90 ? 'var(--accent)' : f.confiabilidade >= 80 ? 'var(--warn)' : 'var(--danger)';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="supplier-color-dot" style="background:${colors[i]}"></span>${i+1}</td>
+      <td><strong>${f.nome}</strong></td>
+      <td><input class="td-edit" type="number" value="${f.leadTime}" min="1" max="60" onchange="fornecedores[${i}].leadTime=+this.value"></td>
+      <td>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="color:${reliabilityColor};font-family:var(--font-mono)">${f.confiabilidade}%</span>
+          <div class="pct-bar" style="flex:1;max-width:80px"><div class="pct-fill" style="width:${f.confiabilidade}%;background:${reliabilityColor}"></div></div>
+        </div>
+      </td>
+      <td style="font-family:var(--font-mono);color:var(--text2)">${f.atrasoDias} dias</td>
+      <td style="font-size:12px;color:var(--text2);max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${prodAssoc}">${prodAssoc}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+}
+
+// ============================================================
+// SIMULAÇÃO PRINCIPAL
+// ============================================================
+async function runSimulation() {
+  const overlay = document.getElementById('loading-overlay');
+  overlay.classList.add('show');
+
+  // Pequeno delay para o browser renderizar o overlay
+  await new Promise(r => setTimeout(r, 50));
+
+  try {
+    const dias = parseInt(document.getElementById('param-dias').value);
+    const safety = parseInt(document.getElementById('param-safety').value);
+    const variation = parseInt(document.getElementById('param-variation').value);
+    const storageRate = parseFloat(document.getElementById('param-storage-rate').value);
+    const staticDays = parseInt(document.getElementById('param-static-days').value);
+    const delayMode = document.getElementById('param-delay-mode').value;
+
+    // Atualizar status
+    document.getElementById('status-dot').className = 'status-dot running';
+    document.getElementById('status-text').textContent = 'Simulando...';
+
+    // Inicializar estado por produto
+    const state = produtos.map(p => ({
+      estoque: p.estoque,
+      stockHistory: [p.estoque],   // estoques diários
+      salesHistory: [0],
+      pedidosPendentes: [],        // { chegadaDia, quantidade }
+      pedidosGerados: [],          // log completo
+      rupturasDias: 0,
+      totalVendas: 0,
+      totalUnidades: 0,
+      totalMargem: 0,
+      estoqueAcum: 0,              // soma diária para calcular média
+      diasSemMovimento: 0,
+      ultimaVenda: 0,
+      diasComEstoque: 0,
+    }));
+
+    const logEntries = [];
+    const allPedidos = [];
+
+    // Loop de dias
+    for (let dia = 0; dia < dias; dia++) {
+      const isUtil = isDiaUtil(dia);
+      const dataStr = simDate(dia);
+      const nomesDia = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+      const diaSemana = nomesDia[new Date(2024, 0, 1 + dia).getDay()];
+
+      for (let pi = 0; pi < produtos.length; pi++) {
+        const p = produtos[pi];
+        const s = state[pi];
+        const forn = fornecedores.find(f => f.id === p.fornecedorId) || fornecedores[0];
+        const pp = Math.ceil(p.vmd * forn.leadTime + p.vmd * safety);
+        const lote = loteCompra(p);
+
+        // === RECEBER PEDIDOS PENDENTES ===
+        const chegandoHoje = s.pedidosPendentes.filter(ped => ped.chegadaDia <= dia);
+        chegandoHoje.forEach(ped => {
+          s.estoque += ped.quantidade;
+          logEntries.push({
+            dia, data: dataStr, tipo: 'ok',
+            msg: `📦 ${p.nome}: Recebeu ${ped.quantidade} unid. do fornecedor ${forn.nome} (pedido dia ${ped.pedidoDia})`
+          });
+        });
+        s.pedidosPendentes = s.pedidosPendentes.filter(ped => ped.chegadaDia > dia);
+
+        // === VENDAS (somente dias úteis) ===
+        let vendas = 0;
+        if (isUtil) {
+          const varFactor = randVariation(variation);
+          vendas = Math.max(0, Math.round(p.vmd * varFactor * 10) / 10);
+          vendas = Math.min(vendas, s.estoque); // não vende mais do que tem
+
+          if (s.estoque > 0) {
+            s.estoque -= vendas;
+            s.totalVendas += vendas * p.preco;
+            s.totalMargem += vendas * (p.preco - p.custo);
+            s.totalUnidades += vendas;
+            s.diasComEstoque++;
+            s.diasSemMovimento = 0;
+            s.ultimaVenda = dia;
+          } else {
+            // RUPTURA
+            s.rupturasDias++;
+            logEntries.push({
+              dia, data: dataStr, tipo: 'danger',
+              msg: `🚨 RUPTURA: ${p.nome} — estoque zerado! Demanda reprimida: ${vendas} unid.`
+            });
+          }
+        } else {
+          // Fim de semana: sem movimentação, sem acúmulo de demanda
+          if (s.estoque > 0) s.diasComEstoque++;
+        }
+
+        // === ACUMULAR ESTOQUE MÉDIO ===
+        s.estoqueAcum += s.estoque;
+
+        // === PONTO DE PEDIDO ===
+        if (s.estoque <= pp && !s.pedidosPendentes.some(ped => ped.emitido)) {
+          // Verifica se já não há pedido pendente suficiente
+          const qtdEmTransito = s.pedidosPendentes.reduce((acc, ped) => acc + ped.quantidade, 0);
+          if (qtdEmTransito < lote * 0.5) {
+            // Calcular lead time real (com possível atraso)
+            let leadTimeReal = forn.leadTime;
+            if (delayMode === 'on') {
+              const atrasou = Math.random() * 100 > forn.confiabilidade;
+              if (atrasou) {
+                leadTimeReal += forn.atrasoDias;
+                logEntries.push({
+                  dia, data: dataStr, tipo: 'warn',
+                  msg: `⚠️ ${p.nome}: Fornecedor ${forn.nome} atrasou ${forn.atrasoDias}d (confiab: ${forn.confiabilidade}%)`
+                });
+              }
+            }
+
+            const chegadaDia = dia + leadTimeReal;
+            const pedido = {
+              dia,
+              data: dataStr,
+              produto: p.nome,
+              fornecedor: forn.nome,
+              quantidade: lote,
+              custoTotal: lote * p.custo,
+              chegadaDia,
+              dataChegada: simDate(chegadaDia),
+              leadTimeReal,
+              pedidoDia: dia,
+            };
+
+            s.pedidosPendentes.push({ chegadaDia, quantidade: lote, pedidoDia: dia, emitido: true });
+            s.pedidosGerados.push(pedido);
+            allPedidos.push(pedido);
+
+            logEntries.push({
+              dia, data: dataStr, tipo: 'info',
+              msg: `🛒 PEDIDO: ${p.nome} — ${lote} unid. de ${forn.nome} | Chegada prevista: dia ${chegadaDia} (${simDate(chegadaDia)})`
+            });
+          }
+        }
+
+        // === ALERTA DE ESTOQUE PARADO ===
+        if (isUtil && vendas === 0 && s.estoque > 0) {
+          s.diasSemMovimento++;
+        }
+
+        s.stockHistory.push(Math.round(s.estoque * 10) / 10);
+        s.salesHistory.push(Math.round(vendas * 10) / 10);
+      }
+
+      // Log de dia útil normal
+      if (isUtil && logEntries[logEntries.length-1]?.dia !== dia) {
+        logEntries.push({
+          dia, data: dataStr, tipo: 'log',
+          msg: `📅 ${diaSemana} — dia útil processado normalmente`
+        });
+      }
+    }
+
+    // ===== CALCULAR KPIs =====
+    const kpis = state.map((s, pi) => {
+      const p = produtos[pi];
+      const estoqueInicial = p.estoque;
+      const estoqueFinal = s.estoque;
+      const estoquesMedio = s.estoqueAcum / dias;
+      const unidVendidas = s.totalUnidades;
+      const giro = estoquesMedio > 0 ? unidVendidas / estoquesMedio : 0;
+      const ruptura = (s.rupturasDias / dias) * 100;
+      const diasUteis = Array.from({length: dias}, (_, d) => isDiaUtil(d)).filter(Boolean).length;
+      const nivelServico = diasUteis > 0 ? (s.diasComEstoque / dias) * 100 : 100;
+      const cobertura = s.vmd > 0 ? estoqueFinal / p.vmd : 0;
+      const gmroi = estoquesMedio * p.custo > 0 ? s.totalMargem / (estoquesMedio * p.custo) : 0;
+      const storageCost = s.diasSemMovimento > staticDays
+        ? s.estoque * storageRate * (s.diasSemMovimento - staticDays)
+        : 0;
+
+      return {
+        giro: Math.round(giro * 100) / 100,
+        ruptura: Math.round(ruptura * 10) / 10,
+        nivelServico: Math.round(nivelServico * 10) / 10,
+        cobertura: Math.round(cobertura * 1) / 1,
+        gmroi: Math.round(gmroi * 100) / 100,
+        totalVendas: s.totalVendas,
+        totalMargem: s.totalMargem,
+        totalUnidades: s.totalUnidades,
+        estoquesMedio: estoquesMedio,
+        estoqueFinalCusto: estoqueFinal * p.custo,
+        pedidos: s.pedidosGerados.length,
+        diasSemMovimento: s.diasSemMovimento,
+        storageCost,
+        stockHistory: s.stockHistory,
+        salesHistory: s.salesHistory,
+      };
+    });
+
+    // Totais gerais
+    const totalRevenue = kpis.reduce((a,k) => a + k.totalVendas, 0);
+    const totalMargem = kpis.reduce((a,k) => a + k.totalMargem, 0);
+    const totalInvestimento = kpis.reduce((a,k) => a + k.estoquesMedio * produtos[kpis.indexOf(k)].custo, 0);
+    const gmroiGeral = totalInvestimento > 0 ? totalMargem / totalInvestimento : 0;
+    const rupturaMedia = kpis.reduce((a,k) => a + k.ruptura, 0) / kpis.length;
+    const servicoMedio = kpis.reduce((a,k) => a + k.nivelServico, 0) / kpis.length;
+    const giroMedio = kpis.reduce((a,k) => a + k.giro, 0) / kpis.length;
+    const totalUnidades = kpis.reduce((a,k) => a + k.totalUnidades, 0);
+    const totalStorageCost = kpis.reduce((a,k) => a + k.storageCost, 0);
+
+    simResults = {
+      dias, kpis, allPedidos, logEntries,
+      totalRevenue, totalMargem, totalInvestimento,
+      gmroiGeral, rupturaMedia, servicoMedio, giroMedio,
+      totalUnidades, totalStorageCost
+    };
+
+    // ===== RENDERIZAR TUDO =====
+    renderResultados();
+    renderPedidos();
+    renderOverview();
+    renderGraficos();
+
+    document.getElementById('status-dot').className = 'status-dot done';
+    document.getElementById('status-text').textContent = `Simulação de ${dias} dias concluída`;
+
+  } finally {
+    overlay.classList.remove('show');
+  }
+}
+
+// ============================================================
+// RENDERIZAR RESULTADOS (KPIs por produto)
+// ============================================================
+function renderResultados() {
+  const { kpis, dias } = simResults;
+  document.getElementById('resultados-placeholder').style.display = 'none';
+  document.getElementById('resultados-content').style.display = 'block';
+
+  const container = document.getElementById('kpi-rows-container');
+  container.innerHTML = '';
+
+  kpis.forEach((k, pi) => {
+    const p = produtos[pi];
+    const badgeClass = p.classABC === 'A' ? 'badge-a' : p.classABC === 'B' ? 'badge-b' : 'badge-c';
+
+    const hasStockout = k.ruptura > 10;
+    const isLowService = k.nivelServico < 85;
+    const statusBadge = hasStockout
+      ? `<span class="badge badge-danger">⚠ Ruptura</span>`
+      : isLowService
+        ? `<span class="badge badge-warn">Atenção</span>`
+        : `<span class="badge badge-ok">✓ OK</span>`;
+
+    const div = document.createElement('div');
+    div.className = 'product-kpi-row';
+    div.innerHTML = `
+      <div class="name">
+        <span class="badge ${badgeClass}">${p.classABC}</span>
+        ${p.nome}
+        ${k.diasSemMovimento > parseInt(document.getElementById('param-static-days').value) ? '<span title="Estoque parado">🔴</span>' : ''}
+      </div>
+      <div class="metric ${k.giro >= 2 ? 'good' : k.giro >= 1 ? '' : 'bad'}">${fmtN(k.giro)}x</div>
+      <div class="metric ${k.ruptura > 10 ? 'bad' : k.ruptura > 5 ? 'neutral' : 'good'}">${fmtN(k.ruptura)}%</div>
+      <div class="metric">${k.cobertura}d</div>
+      <div class="metric ${k.nivelServico >= 95 ? 'good' : k.nivelServico >= 85 ? '' : 'bad'}">${fmtN(k.nivelServico)}%</div>
+      <div class="metric ${k.gmroi >= 2 ? 'good' : k.gmroi >= 1 ? '' : 'bad'}">${fmtN(k.gmroi)}x</div>
+      <div class="metric">${statusBadge}</div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+// ============================================================
+// RENDERIZAR PEDIDOS
+// ============================================================
+function renderPedidos() {
+  const { allPedidos, kpis, totalStorageCost } = simResults;
+  const staticDays = parseInt(document.getElementById('param-static-days').value);
+
+  document.getElementById('pedidos-placeholder').style.display = 'none';
+  document.getElementById('pedidos-content').style.display = 'block';
+
+  document.getElementById('ped-total').textContent = allPedidos.length;
+  document.getElementById('ped-storage-cost').textContent = fmt(totalStorageCost);
+
+  // Alertas de parado
+  const produtosParados = produtos.filter((p, i) => kpis[i].diasSemMovimento > staticDays);
+  document.getElementById('ped-parado').textContent = produtosParados.length;
+
+  // Tabela de pedidos
+  const tbody = document.getElementById('pedidos-tbody');
+  tbody.innerHTML = '';
+  allPedidos.slice(0,200).forEach(ped => {
+    const forn = fornecedores.find(f => f.nome === ped.fornecedor);
+    const atrasado = ped.leadTimeReal > (forn?.leadTime || ped.leadTimeReal);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="num">${ped.dia + 1}</td>
+      <td>${ped.data}</td>
+      <td><strong>${ped.produto}</strong></td>
+      <td style="color:var(--text2)">${ped.fornecedor}</td>
+      <td class="num" style="color:var(--accent)">${ped.quantidade} un.</td>
+      <td class="num">${fmt(ped.custoTotal)}</td>
+      <td>${ped.dataChegada}</td>
+      <td class="num" style="color:${atrasado ? 'var(--warn)' : 'var(--text2)'}">${ped.leadTimeReal}d ${atrasado ? '⚠' : ''}</td>
+      <td><span class="badge ${ped.dia + ped.leadTimeReal < simResults.dias ? 'badge-ok' : 'badge-warn'}">${ped.dia + ped.leadTimeReal < simResults.dias ? 'Recebido' : 'Pendente'}</span></td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // Alertas de parado
+  const alertasContainer = document.getElementById('alertas-parado-container');
+  if (produtosParados.length === 0) {
+    alertasContainer.innerHTML = '<div style="color:var(--text3);font-size:13px">✅ Nenhum produto com estoque parado acima do limite.</div>';
+  } else {
+    alertasContainer.innerHTML = produtosParados.map((p, i) => {
+      const ki = produtos.indexOf(p);
+      const k = kpis[ki];
+      const custo = k.storageCost;
+      return `
+        <div class="alert-banner warn" style="margin-bottom:8px">
+          <span style="font-size:18px">🔴</span>
+          <div>
+            <strong>${p.nome}</strong> — Estoque parado há <strong>${k.diasSemMovimento} dias</strong>
+            (limite: ${staticDays}d) · Estoque: <strong>${Math.round(simResults.kpis[ki].stockHistory.slice(-1)[0])} un.</strong>
+            · Custo armazenamento estimado: <strong>${fmt(custo)}</strong>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  // Log
+  const logBox = document.getElementById('log-box');
+  logBox.innerHTML = simResults.logEntries.slice(-300).map(e => {
+    const cls = e.tipo === 'ok' ? 'log-ok' : e.tipo === 'danger' ? 'log-danger' : e.tipo === 'warn' ? 'log-warn' : e.tipo === 'info' ? 'log-info' : 'log-ok';
+    return `<div class="log-entry"><span class="log-day">Dia ${String(e.dia+1).padStart(3,'0')}</span><span class="${cls}">${e.msg}</span></div>`;
+  }).join('');
+  logBox.scrollTop = logBox.scrollHeight;
+}
+
+// ============================================================
+// RENDERIZAR OVERVIEW
+// ============================================================
+function renderOverview() {
+  const r = simResults;
+  document.getElementById('overview-placeholder').style.display = 'none';
+  document.getElementById('overview-content').style.display = 'block';
+
+  document.getElementById('overview-period').textContent = `Período simulado: ${r.dias} dias (${simDate(0)} → ${simDate(r.dias-1)})`;
+  document.getElementById('ov-revenue').textContent = fmt(r.totalRevenue);
+  document.getElementById('ov-margin').textContent = fmt(r.totalMargem);
+  document.getElementById('ov-investment').textContent = fmt(r.totalInvestimento);
+  document.getElementById('ov-gmroi').textContent = fmtN(r.gmroiGeral) + 'x';
+  document.getElementById('ov-stockout').textContent = fmtN(r.rupturaMedia) + '%';
+  document.getElementById('ov-orders').textContent = r.allPedidos.length;
+  document.getElementById('ov-units').textContent = Math.round(r.totalUnidades).toLocaleString('pt-BR');
+  document.getElementById('ov-service').textContent = fmtN(r.servicoMedio) + '%';
+  document.getElementById('ov-turnover').textContent = fmtN(r.giroMedio) + 'x';
+
+  // Ranking
+  const sortedKpis = r.kpis
+    .map((k, i) => ({ k, i, p: produtos[i] }))
+    .sort((a, b) => b.k.totalVendas - a.k.totalVendas);
+
+  const rankingEl = document.getElementById('overview-ranking');
+  rankingEl.innerHTML = sortedKpis.map(({ k, i, p }, rank) => {
+    const badgeClass = p.classABC === 'A' ? 'badge-a' : p.classABC === 'B' ? 'badge-b' : 'badge-c';
+    const servicoColor = k.nivelServico >= 95 ? 'var(--accent)' : k.nivelServico >= 85 ? 'var(--warn)' : 'var(--danger)';
+    return `
+      <div class="product-kpi-row" style="grid-template-columns:0.4fr 2fr 1.5fr 1fr 1fr 1fr 1fr;padding:14px 16px">
+        <div style="font-family:var(--font-mono);color:var(--text3);font-weight:700">#${rank+1}</div>
+        <div class="name"><span class="badge ${badgeClass}">${p.classABC}</span>${p.nome}</div>
+        <div class="metric" style="text-align:left;color:var(--accent)">${fmt(k.totalVendas)}</div>
+        <div class="metric">${fmtN(k.gmroi)}x GMROI</div>
+        <div class="metric" style="color:${servicoColor}">${fmtN(k.nivelServico)}% serv.</div>
+        <div class="metric">${fmtN(k.ruptura)}% rupt.</div>
+        <div class="metric">${k.pedidos} pedidos</div>
+      </div>`;
+  }).join('');
+}
+
+// ============================================================
+// GRÁFICOS
+// ============================================================
+function destroyChart(key) {
+  if (charts[key]) { charts[key].destroy(); delete charts[key]; }
+}
+
+function renderGraficos() {
+  document.getElementById('graficos-placeholder').style.display = 'none';
+  document.getElementById('graficos-content').style.display = 'block';
+
+  // Preencher seletor de produto
+  const sel = document.getElementById('chart-product-select');
+  sel.innerHTML = produtos.map((p, i) => `<option value="${i}">${p.nome}</option>`).join('');
+
+  updateChart();
+  renderABCChart();
+  renderServiceChart();
+  renderOrdersChart();
+}
+
+function updateChart() {
+  const pi = parseInt(document.getElementById('chart-product-select').value) || 0;
+  const p = produtos[pi];
+  const k = simResults.kpis[pi];
+  const dias = simResults.dias;
+  const safety = parseInt(document.getElementById('param-safety').value);
+  const forn = fornecedores.find(f => f.id === p.fornecedorId) || fornecedores[0];
+
+  const labels = Array.from({length: k.stockHistory.length}, (_, d) => d === 0 ? 'Início' : `D${d}`);
+  const pp = Math.ceil(p.vmd * forn.leadTime + p.vmd * safety);
+  const ppLine = Array(k.stockHistory.length).fill(pp);
+  const estoqueMax = estoqueMaximo(p);
+  const maxLine = Array(k.stockHistory.length).fill(estoqueMax);
+
+  destroyChart('stock');
+  const ctx = document.getElementById('stockChart').getContext('2d');
+  charts['stock'] = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Estoque (unid.)',
+          data: k.stockHistory,
+          borderColor: '#00e5a0',
+          backgroundColor: 'rgba(0,229,160,0.08)',
+          borderWidth: 2,
+          fill: true,
+          tension: 0.3,
+          pointRadius: 0,
+          pointHoverRadius: 4,
+        },
+        {
+          label: 'Ponto de Pedido',
+          data: ppLine,
+          borderColor: '#ff4757',
+          borderWidth: 1.5,
+          borderDash: [6,3],
+          pointRadius: 0,
+          fill: false,
+        },
+        {
+          label: 'Estoque Máximo',
+          data: maxLine,
+          borderColor: '#f7c948',
+          borderWidth: 1,
+          borderDash: [3,3],
+          pointRadius: 0,
+          fill: false,
+        }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { labels: { color: '#8b92a8', boxWidth: 14, font: { family: 'DM Mono', size: 11 } } },
+        tooltip: { backgroundColor: '#1f2430', borderColor: '#363d50', borderWidth: 1,
+          titleColor: '#e8ecf4', bodyColor: '#8b92a8', padding: 10 }
+      },
+      scales: {
+        x: { ticks: { color: '#555c70', font: { family: 'DM Mono', size: 10 }, maxTicksLimit: 20 }, grid: { color: '#1f2430' } },
+        y: { ticks: { color: '#555c70', font: { family: 'DM Mono', size: 10 } }, grid: { color: '#1f2430' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+function renderABCChart() {
+  const counts = { A: 0, B: 0, C: 0 };
+  produtos.forEach(p => counts[p.classABC]++);
+
+  destroyChart('abc');
+  const ctx = document.getElementById('abcChart').getContext('2d');
+  charts['abc'] = new Chart(ctx, {
+    type: 'doughnut',
+    data: {
+      labels: ['Classe A', 'Classe B', 'Classe C'],
+      datasets: [{
+        data: [counts.A, counts.B, counts.C],
+        backgroundColor: ['rgba(0,229,160,0.8)', 'rgba(0,112,243,0.8)', 'rgba(86,94,116,0.8)'],
+        borderColor: ['#00e5a0', '#0070f3', '#565e74'],
+        borderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { position: 'bottom', labels: { color: '#8b92a8', padding: 16, font: { family: 'DM Mono', size: 11 } } },
+        tooltip: { backgroundColor: '#1f2430', borderColor: '#363d50', borderWidth: 1 }
+      }
+    }
+  });
+}
+
+function renderServiceChart() {
+  const labels = produtos.map(p => p.nome.split(' ').slice(0,2).join(' '));
+  const data = simResults.kpis.map(k => k.nivelServico);
+  const colors = data.map(v => v >= 95 ? '#00e5a0' : v >= 85 ? '#f7c948' : '#ff4757');
+
+  destroyChart('service');
+  const ctx = document.getElementById('serviceChart').getContext('2d');
+  charts['service'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Nível de Serviço (%)',
+        data,
+        backgroundColor: colors,
+        borderRadius: 4,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: '#1f2430', borderColor: '#363d50', borderWidth: 1 }
+      },
+      scales: {
+        x: { ticks: { color: '#555c70', font: { family: 'DM Mono', size: 10 } }, grid: { color: '#1f2430' }, max: 100 },
+        y: { ticks: { color: '#8b92a8', font: { family: 'DM Sans', size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderOrdersChart() {
+  const labels = produtos.map(p => p.nome.split(' ').slice(0,2).join(' '));
+  const data = simResults.kpis.map(k => k.pedidos);
+
+  destroyChart('orders');
+  const ctx = document.getElementById('ordersChart').getContext('2d');
+  charts['orders'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        label: 'Pedidos emitidos',
+        data,
+        backgroundColor: 'rgba(0,112,243,0.7)',
+        borderColor: '#0070f3',
+        borderWidth: 1,
+        borderRadius: 4,
+        borderSkipped: false,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { backgroundColor: '#1f2430', borderColor: '#363d50', borderWidth: 1 }
+      },
+      scales: {
+        x: { ticks: { color: '#8b92a8', font: { family: 'DM Sans', size: 11 } }, grid: { display: false } },
+        y: { ticks: { color: '#555c70', font: { family: 'DM Mono', size: 10 } }, grid: { color: '#1f2430' }, beginAtZero: true }
+      }
+    }
+  });
+}
+
+// ============================================================
+// EXPORT CSV
+// ============================================================
+function exportCSV() {
+  if (!simResults) { alert('Execute a simulação primeiro!'); return; }
+
+  let csv = 'Produto,Classe ABC,Fornecedor,Giro,Ruptura(%),Cobertura(d),Nivel Servico(%),GMROI,Total Vendas(R$),Margem Total(R$),Unidades Vendidas,Pedidos Emitidos,Estoque Final\n';
+
+  simResults.kpis.forEach((k, i) => {
+    const p = produtos[i];
+    const forn = fornecedores.find(f => f.id === p.fornecedorId);
+    csv += `"${p.nome}",${p.classABC},"${forn?.nome}",${k.giro},${k.ruptura},${k.cobertura},${k.nivelServico},${k.gmroi},${k.totalVendas.toFixed(2)},${k.totalMargem.toFixed(2)},${k.totalUnidades.toFixed(0)},${k.pedidos},${k.stockHistory.slice(-1)[0].toFixed(1)}\n`;
+  });
+
+  csv += `\nResumo Geral\nFaturamento Total,${simResults.totalRevenue.toFixed(2)}\nMargem Total,${simResults.totalMargem.toFixed(2)}\nGMROI Geral,${simResults.gmroiGeral.toFixed(2)}\nRuptura Média(%),${simResults.rupturaMedia.toFixed(1)}\nNível Serviço Médio(%),${simResults.servicoMedio.toFixed(1)}\n`;
+
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'stockpro_simulacao.csv';
+  a.click(); URL.revokeObjectURL(url);
+}
+
+// ============================================================
+// RESET
+// ============================================================
+function resetAll() {
+  if (!confirm('Resetar todos os dados para os valores iniciais?')) return;
+  produtos = JSON.parse(JSON.stringify(PRODUTOS_INIT));
+  fornecedores = JSON.parse(JSON.stringify(FORNECEDORES_INIT));
+  simResults = null;
+  renderProdutos();
+  renderFornecedores();
+  document.getElementById('status-dot').className = 'status-dot idle';
+  document.getElementById('status-text').textContent = 'Aguardando simulação';
+  ['resultados-content','pedidos-content','graficos-content','overview-content'].forEach(id => {
+    document.getElementById(id).style.display = 'none';
+  });
+  ['resultados-placeholder','pedidos-placeholder','graficos-placeholder','overview-placeholder'].forEach(id => {
+    document.getElementById(id).style.display = 'block';
+  });
+}
+
+// ============================================================
+// TABS
+// ============================================================
+function switchTab(name) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    if (btn.getAttribute('onclick')?.includes(`'${name}'`)) btn.classList.add('active');
+  });
+}
+
+// ============================================================
+// INIT
+// ============================================================
+document.addEventListener('DOMContentLoaded', () => {
+  renderProdutos();
+  renderFornecedores();
+});
+</script>
+</body>
+</html>
